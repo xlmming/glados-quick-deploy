@@ -220,14 +220,14 @@ def run_account(client, upstream, previous, operation, settings, receipt, status
         return details
     if previous['checkin']:
         status_probe['status'] = None
-        receipt['checkinAttemptedAt'] = stamp()
         response = client.checkin()
         if rejected(response, status_probe['status']):
             receipt.update(authenticationRequired=True, outcome='authentication_required', errorKind='authentication')
             return details
         if not upstream.is_normal_checkin_result(response):
             receipt.update(outcome='failed' if status_probe['status'] == 429 else 'unverified',
-                           errorKind='rate_limited' if status_probe['status'] == 429 else 'request_failed', checkinUncertain=status_probe['status'] != 429)
+                           errorKind='rate_limited' if status_probe['status'] == 429 else 'request_failed',
+                           checkinUncertain=bool(receipt.get('checkinAttemptedAt')) and status_probe['status'] != 429)
             return details
         confirmed_at = stamp()
         confirmed_day = day()
@@ -298,14 +298,17 @@ def main_run():
         upstream.DOMAINS = ['https://glados.cloud']
         upstream.log = lambda *args, **kwargs: None
         status_probe = {'status': None}
-        def wrap(original):
-            def request(*args, **kwargs):
-                response = original(*args, **kwargs)
+        def wrap(original, method):
+            def request(url, *args, **kwargs):
+                # A failed challenge has not yet submitted a check-in.
+                if method == 'post' and url == upstream.DOMAINS[0] + '/api/user/checkin':
+                    receipt['checkinAttemptedAt'] = stamp()
+                response = original(url, *args, **kwargs)
                 status_probe['status'] = response.status_code
                 return response
             return request
         for method in ('get', 'post'):
-            setattr(upstream.requests, method, wrap(getattr(upstream.requests, method)))
+            setattr(upstream.requests, method, wrap(getattr(upstream.requests, method), method))
         receipt.pop('errorKind', None)
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             details = run_account(upstream.GLaDOS(cookie), upstream, previous, receipt['operation'], settings, receipt, status_probe)
