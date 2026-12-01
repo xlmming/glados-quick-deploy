@@ -46,7 +46,7 @@
   "time": "09:30",
   "timezone": "Asia/Taipei",
   "upstreamRepository": "lankerr/2026-glados-checkin",
-  "upstreamSHA": "b4ed1f9abeba4ef6244c0e7fd99333970b81d341",
+  "upstreamSHA": "572ef5487bd31bb4ae3cfb367b5765dcb6fb172e",
   "appVersion": "1.2.0",
   "defaults": {
     "times": [
